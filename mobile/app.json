@@ -5,13 +5,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.orderking.timetracker"
     },
     "android": {
-      "package": "com.orderking.timetracker"
+      "package": "com.orderking.timetracker",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "bundler": "metro"
@@ -25,6 +27,12 @@
           "cameraPermission": "Allow Time Tracker to use your camera to capture a profile avatar."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "527e92d1-19c1-4e54-84d9-5d2a40c73085"
+      }
+    },
+    "owner": "megeze"
   }
 }

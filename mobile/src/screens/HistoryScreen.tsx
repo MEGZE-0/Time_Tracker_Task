@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { mobileApi } from '../lib/api';
+import { readThroughCache } from '../lib/storage';
 import type { TimeEntry, TimeEntryStatus } from '../types/api';
 
 const STATUS_BADGE: Record<TimeEntryStatus, { bg: string; text: string }> = {
@@ -29,7 +30,8 @@ function isoWeekKey(iso: string): string {
 }
 
 export function HistoryScreen() {
-  const { token } = useAuth();
+  const { user, getSyncToken } = useAuth();
+  const userId = user?.id;
   const { palette } = useTheme();
 
   const [viewMode, setViewMode] = useState<'daily' | 'weekly'>('daily');
@@ -43,13 +45,17 @@ export function HistoryScreen() {
 
   const loadPage = useCallback(
     async (targetPage: number, append: boolean) => {
-      if (!token) return;
+      if (!userId) return;
       try {
-        const res = await mobileApi.getMyTimeEntries(token, targetPage, 10);
+        const { data: res, cached } = await readThroughCache(`${userId}:history:${targetPage}`, async () => {
+          const token = await getSyncToken();
+          if (!token) throw new Error('Sign in to refresh attendance history.');
+          return mobileApi.getMyTimeEntries(token, targetPage, 10);
+        });
         setEntries((prev) => (append ? [...prev, ...res.data] : res.data));
         setPage(res.pagination.page);
         setTotalPages(Math.max(1, res.pagination.totalPages));
-        setError(null);
+        setError(cached ? 'Showing attendance history saved on this phone.' : null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load history.');
       } finally {
@@ -58,7 +64,7 @@ export function HistoryScreen() {
         setRefreshing(false);
       }
     },
-    [token],
+    [userId, getSyncToken],
   );
 
   useEffect(() => {
@@ -155,7 +161,7 @@ export function HistoryScreen() {
                   <Text style={{ color: palette.primary, fontWeight: '700' }}>Load More</Text>
                 )}
               </Pressable>
-            ) : null
+            ) : undefined
           }
           renderItem={({ item }) => {
             const badge = STATUS_BADGE[item.status];

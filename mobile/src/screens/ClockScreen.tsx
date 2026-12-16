@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,8 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { mobileApi } from '../lib/api';
-import type { BreakRule, Shift, TimeEntry } from '../types/api';
+import { useOfflineAttendance } from '../lib/useOfflineAttendance';
 
 function formatElapsed(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -28,104 +27,22 @@ function formatTime(iso: string): string {
 }
 
 export function ClockScreen() {
-  const { token } = useAuth();
+  const { user } = useAuth();
   const { palette } = useTheme();
-
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [activeEntry, setActiveEntry] = useState<TimeEntry | null>(null);
-  const [todayShift, setTodayShift] = useState<Shift | null>(null);
-  const [breakRules, setBreakRules] = useState<BreakRule[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [busyAction, setBusyAction] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadState = useCallback(async () => {
-    if (!token) return;
-    try {
-      const activeRes = await mobileApi.getActiveEntry(token);
-      setActiveEntry(activeRes.activeEntry);
-      setTodayShift(activeRes.todayShift);
-      setBreakRules(activeRes.breakRules);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load attendance state.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [token]);
-
-  useEffect(() => {
-    void loadState();
-  }, [loadState]);
+  const { activeEntry, todayShift, breakRules, queue, ready, refreshing, saving: busyAction,
+    status, error, sync, record } = useOfflineAttendance(user!.id);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  const runningBreak = activeEntry?.breaks.find((b) => b.end_at === null) ?? null;
-
-  const handleClockIn = async () => {
-    if (!token || busyAction) return;
-    setBusyAction(true);
-    setError(null);
-    try {
-      const res = await mobileApi.clockIn(token);
-      setActiveEntry(res.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Clock-in failed.');
-    } finally {
-      setBusyAction(false);
-    }
-  };
-
-  const handleClockOut = async () => {
-    if (!token || busyAction) return;
-    setBusyAction(true);
-    setError(null);
-    try {
-      await mobileApi.clockOut(token);
-      setActiveEntry(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Clock-out failed.');
-    } finally {
-      setBusyAction(false);
-    }
-  };
-
-  const handleStartBreak = async () => {
-    if (!token || !activeEntry || busyAction) return;
-    setBusyAction(true);
-    setError(null);
-    try {
-      await mobileApi.startBreak(token, activeEntry.id);
-      await loadState();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to start break.');
-    } finally {
-      setBusyAction(false);
-    }
-  };
-
-  const handleEndBreak = async () => {
-    if (!token || !runningBreak || busyAction) return;
-    setBusyAction(true);
-    setError(null);
-    try {
-      await mobileApi.endBreak(token, runningBreak.id);
-      await loadState();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to end break.');
-    } finally {
-      setBusyAction(false);
-    }
-  };
+  const runningBreak = activeEntry?.breaks.find((pause) => pause.end_at === null) ?? null;
 
   const elapsedMs = activeEntry ? Math.max(0, nowMs - Date.parse(activeEntry.clock_in)) : 0;
   const breakElapsedMs = runningBreak ? Math.max(0, nowMs - Date.parse(runningBreak.start_at)) : 0;
-  const completedBreakMin = activeEntry?.metrics.break_minutes ?? 0;
+  const completedBreakMin = activeEntry?.breaks.reduce((total, pause) => total + (pause.duration_minutes ?? 0), 0) ?? 0;
 
   const plannedMinutes = todayShift
     ? Math.max(0, Math.floor((Date.parse(todayShift.planned_end) - Date.parse(todayShift.planned_start)) / 60_000))
@@ -146,10 +63,7 @@ export function ClockScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              void loadState();
-            }}
+            onRefresh={() => void sync()}
           />
         }
       >
@@ -197,7 +111,21 @@ export function ClockScreen() {
           </View>
         )}
 
-        {loading ? (
+        {(status || queue.length > 0) && (
+          <View style={[styles.banner, { borderColor: palette.primary }]}>
+            <Text accessibilityLiveRegion="polite" style={{ color: palette.text, fontSize: 13 }}>
+              {status ?? 'Saved on this phone. Syncing attendance…'}
+              {queue.length > 0 ? ` (${queue.length} pending)` : ''}
+            </Text>
+            {queue.length > 0 && (
+              <Pressable accessibilityRole="button" onPress={() => void sync()}>
+                <Text style={{ color: palette.primary, fontWeight: '700', marginTop: 8 }}>Sync now</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+
+        {!ready && !error ? (
           <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
             <ActivityIndicator size="large" color={palette.primary} />
             <Text style={{ color: palette.muted, marginTop: 8 }}>Loading attendance state...</Text>
@@ -210,8 +138,8 @@ export function ClockScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => void (activeEntry ? handleClockOut() : handleClockIn())}
-                disabled={busyAction || Boolean(runningBreak)}
+                onPress={() => void record(activeEntry ? 'clock-out' : 'clock-in')}
+                disabled={!ready || busyAction || Boolean(runningBreak)}
                 style={[
                   styles.mainCta,
                   {
@@ -251,7 +179,7 @@ export function ClockScreen() {
 
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => void (runningBreak ? handleEndBreak() : handleStartBreak())}
+                  onPress={() => void record(runningBreak ? 'end-break' : 'start-break')}
                   disabled={busyAction}
                   style={[
                     styles.secondaryBtn,

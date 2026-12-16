@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 
 jest.mock('@expo/vector-icons/Feather', () => () => null);
+jest.mock('expo-crypto', () => {
+  let next = 0;
+  return { randomUUID: () => `12345678-1234-4123-8123-${String(++next).padStart(12, '0')}` };
+});
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(async () => null),
