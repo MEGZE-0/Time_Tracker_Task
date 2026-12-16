@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import App from '../src/App';
 
@@ -44,14 +45,14 @@ describe('Mobile Employee App', () => {
   });
 
   it('renders login screen and navigates to register and forgot-password', async () => {
-    render(<App />);
+    await render(<App />);
     await waitFor(() => expect(screen.getByText('OrderKing Time Tracker')).toBeTruthy());
 
-    fireEvent.press(screen.getByText('Create account'));
+    await fireEvent.press(screen.getByText('Create account'));
     expect(screen.getByText('Employee Registration')).toBeTruthy();
 
-    fireEvent.press(screen.getByText('Back to Sign In'));
-    fireEvent.press(screen.getByText('Forgot password?'));
+    await fireEvent.press(screen.getByText('Back to Sign In'));
+    await fireEvent.press(screen.getByText('Forgot password?'));
     expect(screen.getByText('Reset Password')).toBeTruthy();
   });
 
@@ -59,9 +60,10 @@ describe('Mobile Employee App', () => {
     const expiredJwt = makeValidJwt(-600);
     (SecureStore.getItemAsync as jest.Mock).mockResolvedValueOnce(expiredJwt);
 
-    render(<App />);
+    const expiredSession = await render(<App />);
     await waitFor(() => expect(screen.getByText('OrderKing Time Tracker')).toBeTruthy());
     expect(SecureStore.deleteItemAsync).toHaveBeenCalled();
+    await expiredSession.unmount();
 
     // Now test valid session restoration
     const validJwt = makeValidJwt(3600);
@@ -87,7 +89,47 @@ describe('Mobile Employee App', () => {
       return jsonResponse({ data: [] });
     }) as typeof fetch;
 
-    render(<App />);
+    await render(<App />);
     await waitFor(() => expect(screen.getByText('Clock In')).toBeTruthy());
+  });
+
+  it('persists offline attendance across an app restart and sends saved events on reconnection', async () => {
+    await AsyncStorage.clear();
+    const jwt = makeValidJwt();
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'tt_mobile_access_token' ? jwt : null
+    );
+    let online = true;
+    const synced: Array<{ id: string; kind: string; occurredAt: string }> = [];
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (!online) throw new TypeError('Network request failed');
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return jsonResponse({ user: SAMPLE_PROFILE });
+      if (url.endsWith('/time-entries/offline-sync')) {
+        const action = JSON.parse(String(init?.body));
+        synced.push(action);
+        return jsonResponse({ id: action.id });
+      }
+      return jsonResponse({ activeEntry: null, todayShift: null, breakRules: [] });
+    });
+
+    const app = await render(<App />);
+    await screen.findByRole('button', { name: 'Clock In' });
+    online = false;
+    for (const name of ['Clock In', 'Start Break', 'End Break', 'Clock Out']) {
+      await fireEvent.press(await screen.findByRole('button', { name }));
+    }
+    await screen.findByText(/4 pending/);
+    await app.unmount();
+
+    await render(<App />);
+    await screen.findByText(/4 pending/);
+    online = true;
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync now' }));
+    await waitFor(() => expect(screen.queryByText(/4 pending/)).toBeNull());
+    expect(synced.map((action) => action.kind)).toEqual(['clock-in', 'start-break', 'end-break', 'clock-out']);
+    expect(new Set(synced.map((action) => action.id)).size).toBe(4);
+    expect(synced.every((action) => Number.isFinite(Date.parse(action.occurredAt)))).toBe(true);
+    fetchMock.mockRestore();
   });
 });

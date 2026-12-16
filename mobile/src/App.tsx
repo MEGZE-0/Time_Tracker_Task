@@ -47,6 +47,7 @@ function RootNavigator() {
 
   return (
     <Tab.Navigator
+      key={user.id}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarHideOnKeyboard: true,

@@ -1,7 +1,7 @@
 # OrderKing Egypt — Full-Stack Time Tracker
 
 A complete, production-structured workforce attendance & time-tracking system consisting of:
-- **Employee Mobile App (`mobile/`)** — Expo SDK 52, React Native, TypeScript, Expo SecureStore, 4 protected bottom tabs (`Clock`, `Shifts`, `History`, `Profile`).
+- **Employee Mobile App (`mobile/`)** — Expo SDK 58, React Native, TypeScript, Expo SecureStore, 4 protected bottom tabs (`Clock`, `Shifts`, `History`, `Profile`).
 - **REST API Backend (`backend/`)** — Fastify 5, TypeScript, Zod, JWT + RBAC middleware, OpenAPI/Swagger (`/docs`), `Africa/Cairo` timezone engine, formula-safe CSV export.
 - **Admin Web Dashboard (`dashboard/`)** — React 19, Vite 8, Tailwind CSS v3, TypeScript, KPI overview, Time Entries (filter, paginate, correct, approve), Weekly Shift Planner, Reports & CSV export.
 - **Supabase Database & Storage (`supabase/`)** — PostgreSQL migrations (`0001_initial_schema.sql`, `0002_rls_and_storage.sql`), RLS policies, private `avatars` & `exports` buckets, and idempotent seed script (`supabase/seed/seed.ts`).
@@ -39,11 +39,11 @@ cd ../mobile && npm install
 
 ### 2. Environment Variables
 Copy `.env.example` to `.env` in `backend/`, `dashboard/`, and `mobile/`.
-- For **live Supabase mode**: set `STORAGE_MODE=supabase` and supply `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` in `backend/.env`, plus `VITE_*` and `EXPO_PUBLIC_*` keys.
+- For **live Supabase mode**: set `STORAGE_MODE=supabase`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`. Set `SUPABASE_JWT_SECRET` only for legacy HS256 signing. Set `VITE_API_URL` and `EXPO_PUBLIC_API_URL` to the Fastify URL.
 - For **offline / memory dev mode**: `STORAGE_MODE=memory` works out of the box with deterministic seeded accounts.
 
 ### 3. Supabase Migrations & Seed (Live Mode)
-Apply `supabase/migrations/0001_initial_schema.sql` and `supabase/migrations/0002_rls_and_storage.sql`, then run:
+Apply the SQL files in `supabase/migrations/` in filename order, then run the seed command for a test environment:
 ```bash
 cd backend
 npx tsx ../supabase/seed/seed.ts

@@ -12,12 +12,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { mobileApi } from '../lib/api';
+import { readThroughCache } from '../lib/storage';
 import type { Shift } from '../types/api';
 
 type RangePreset = '7d' | '14d' | 'all';
 
 export function ShiftsScreen() {
-  const { token } = useAuth();
+  const { user, getSyncToken } = useAuth();
+  const userId = user?.id;
   const { palette } = useTheme();
   const [preset, setPreset] = useState<RangePreset>('14d');
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -26,7 +28,7 @@ export function ShiftsScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const loadShifts = useCallback(async () => {
-    if (!token) return;
+    if (!userId) return;
     try {
       const now = new Date();
       const from = now.toISOString().slice(0, 10);
@@ -36,16 +38,20 @@ export function ShiftsScreen() {
         end.setDate(end.getDate() + (preset === '7d' ? 7 : 14));
         to = end.toISOString().slice(0, 10);
       }
-      const res = await mobileApi.getMyShifts(token, preset === 'all' ? undefined : from, to);
+      const { data: res, cached } = await readThroughCache(`${userId}:shifts:${preset}`, async () => {
+        const token = await getSyncToken();
+        if (!token) throw new Error('Sign in to refresh shifts.');
+        return mobileApi.getMyShifts(token, preset === 'all' ? undefined : from, to);
+      });
       setShifts(res.data);
-      setError(null);
+      setError(cached ? 'Showing shifts saved on this phone.' : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load shifts.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [token, preset]);
+  }, [userId, getSyncToken, preset]);
 
   useEffect(() => {
     void loadShifts();

@@ -1,4 +1,10 @@
-import type { BreakRecord, BreakRule, PaginationMeta, Profile, Shift, TimeEntry } from '../types/api';
+import type { BreakRecord, BreakRule, OfflineAttendanceAction, PaginationMeta, Profile, Shift, TimeEntry } from '../types/api';
+
+interface SessionResponse {
+  accessToken: string;
+  refreshToken?: string | null;
+  user: Profile;
+}
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
 
@@ -26,7 +32,14 @@ async function request<T>(path: string, token: string | null, init: RequestInit 
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
@@ -35,7 +48,7 @@ async function request<T>(path: string, token: string | null, init: RequestInit 
     } catch {
       // ignore non-JSON error
     }
-    if (res.status === 401 && unauthorizedHandler) {
+    if (res.status === 401 && token && unauthorizedHandler) {
       unauthorizedHandler();
     }
     throw new MobileApiError(res.status, message);
@@ -46,15 +59,23 @@ async function request<T>(path: string, token: string | null, init: RequestInit 
 
 export const mobileApi = {
   login: (email: string, password: string) =>
-    request<{ accessToken: string; expiresAt: number | null; user: Profile }>('/auth/login', null, {
+    request<SessionResponse>('/auth/login', null, {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
 
   register: (name: string, email: string, password: string) =>
-    request<{ accessToken: string | null; expiresAt: number | null; user: Profile }>('/auth/register', null, {
+    request<Omit<SessionResponse, 'accessToken'> & { accessToken: string | null }>('/auth/register', null, {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
+    }),
+
+  refreshSession: (refreshToken: string) =>
+    request<SessionResponse>('/auth/refresh', null, { method: 'POST', body: JSON.stringify({ refreshToken }) }),
+
+  syncAttendance: (token: string, action: OfflineAttendanceAction) =>
+    request<{ id: string }>('/time-entries/offline-sync', token, {
+      method: 'POST', body: JSON.stringify(action),
     }),
 
   forgotPassword: (email: string) =>

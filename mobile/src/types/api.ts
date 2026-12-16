@@ -75,3 +75,11 @@ export interface PaginationMeta {
   total: number;
   totalPages: number;
 }
+
+export interface OfflineAttendanceAction {
+  id: string;
+  kind: 'clock-in' | 'clock-out' | 'start-break' | 'end-break';
+  occurredAt: string;
+  entryId: string;
+  breakId?: string;
+}
