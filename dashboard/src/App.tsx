@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
+import { PasswordResetPage } from './pages/PasswordResetPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ShiftPlannerPage } from './pages/ShiftPlannerPage';
 import { TimeEntriesPage } from './pages/TimeEntriesPage';
@@ -75,7 +76,10 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <BrowserRouter>
-            <ProtectedRoutes />
+            <Routes>
+              <Route path="/reset-password" element={<PasswordResetPage />} />
+              <Route path="*" element={<ProtectedRoutes />} />
+            </Routes>
           </BrowserRouter>
         </AuthProvider>
       </ToastProvider>

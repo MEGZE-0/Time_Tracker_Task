@@ -57,22 +57,29 @@ export function OverviewPage() {
 
   // Bonus A: Supabase Realtime attendance subscription with safe cleanup
   useEffect(() => {
-    if (!supabaseClient) return;
-    const channel = supabaseClient
-      .channel('dashboard-live-attendance')
+    const client = supabaseClient;
+    if (!client || !token) return;
+    let active = true;
+    const channel = client.channel('dashboard-live-attendance')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'time_entries' },
         () => {
           void loadSummary();
         },
-      )
-      .subscribe();
+      );
+
+    void client.realtime.setAuth(token).then(() => {
+      if (active) channel.subscribe();
+    }).catch(() => {
+      // The manual refresh control remains available if Realtime is unavailable.
+    });
 
     return () => {
-      void supabaseClient?.removeChannel(channel);
+      active = false;
+      void client.removeChannel(channel);
     };
-  }, [loadSummary]);
+  }, [loadSummary, token]);
 
   if (loading) {
     return (
