@@ -19,4 +19,12 @@ React + Vite + TypeScript + Tailwind CSS administrative dashboard for the OrderK
 - `npm run lint` — Run ESLint (`eslint .`)
 - `npm test` — Run Vitest + React Testing Library suite (`vitest run`)
 
-*Full admin-only login, Overview KPIs, Time Entries management, Shift Planner, and Reports are scheduled for Milestone M4.*
+## Available features
+
+- Admin and manager sign-in uses the Fastify API. The public password recovery page completes recovery sessions issued by Supabase.
+- **Overview** shows attendance KPIs and refreshes when attendance changes arrive through Supabase Realtime, if configured.
+- **Time Entries** supports employee, date, and status filters, corrections with a note, and approval.
+- **Shift Planner** supports viewing, creating, editing, and cancelling shifts.
+- **Reports** shows attendance summaries and downloads CSV exports.
+
+Set `VITE_API_URL` to the Fastify API. The Supabase URL and publishable key are used for Realtime. Run `npm test` for the dashboard tests and `npx tsc --noEmit` to check types.
