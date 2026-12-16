@@ -1,0 +1,28 @@
+{
+  "name": "time-tracker-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:self": "vitest run tests/self",
+    "test:tier1": "vitest run tests/tier1",
+    "test:tier2": "vitest run tests/tier2",
+    "test:tier3": "vitest run tests/tier3",
+    "test:tier4": "vitest run tests/tier4",
+    "verify:suite": "npm run typecheck && npm run lint && npm run test:self"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^4.1.12"
+  }
+}
