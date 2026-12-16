@@ -4,7 +4,7 @@ React + Vite + TypeScript + Tailwind CSS administrative dashboard for the OrderK
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and configure `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY`.
+1. Copy `.env.example` to `.env` and configure `VITE_API_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY`.
 2. Install dependencies:
    ```bash
    npm install
