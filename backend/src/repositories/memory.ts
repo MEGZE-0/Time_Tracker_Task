@@ -17,6 +17,7 @@ import type {
   CreateShiftInput,
   EntryListFilter,
   EntryRangeFilter,
+  OfflineAttendanceAction,
   RegisterAccountInput,
   Repository,
   ShiftListFilter,
@@ -71,6 +72,7 @@ export class MemoryRepo implements Repository {
   private readonly shifts = new Map<string, ShiftRecord>();
   private readonly entries = new Map<string, TimeEntryRecord>();
   private readonly breaks = new Map<string, MemoryBreak>();
+  private readonly syncedActions = new Map<string, { payload: string; result: Promise<void> }>();
   private readonly rules: BreakRuleRecord[] = [];
   private readonly avatars = new Map<string, MemoryAvatar>();
   private readonly exportsStore = new Map<string, string>();
@@ -310,6 +312,7 @@ export class MemoryRepo implements Repository {
     userId: string,
     shiftId: string | null,
     clockInIso: string,
+    id = randomUUID() as string,
   ): Promise<TimeEntryRecord> {
     for (const entry of this.entries.values()) {
       if (entry.user_id === userId && entry.clock_out === null) {
@@ -317,7 +320,7 @@ export class MemoryRepo implements Repository {
       }
     }
     const record: TimeEntryRecord = {
-      id: randomUUID(),
+      id,
       user_id: userId,
       shift_id: shiftId,
       clock_in: clockInIso,
@@ -333,6 +336,56 @@ export class MemoryRepo implements Repository {
     };
     this.entries.set(record.id, record);
     return { ...record };
+  }
+
+  public async syncAttendanceAction(userId: string, action: OfflineAttendanceAction, shiftId: string | null): Promise<void> {
+    const key = `${userId}:${action.id}`;
+    const payload = JSON.stringify(action);
+    const existing = this.syncedActions.get(key);
+    if (existing) {
+      if (existing.payload !== payload) throw conflict('Offline action ID is already in use.');
+      return existing.result;
+    }
+
+    const result = this.applyAttendanceAction(userId, action, shiftId);
+    this.syncedActions.set(key, { payload, result });
+    try {
+      await result;
+    } catch (error) {
+      this.syncedActions.delete(key);
+      throw error;
+    }
+  }
+
+  private async applyAttendanceAction(userId: string, action: OfflineAttendanceAction, shiftId: string | null): Promise<void> {
+    const { kind, entryId, breakId, occurredAt } = action;
+    const at = Date.parse(occurredAt);
+    if (kind === 'clock-in') {
+      if (this.entries.has(entryId) || [...this.entries.values()].some((entry) =>
+        entry.user_id === userId && entry.clock_out !== null && Date.parse(entry.clock_out) > at
+      )) throw conflict('Recorded clock-in overlaps an existing entry.');
+      await this.clockInAtomic(userId, shiftId, occurredAt, entryId);
+      return;
+    }
+
+    const entry = this.entries.get(entryId);
+    if (entry?.user_id !== userId || entry.clock_out !== null) {
+      throw conflict('The recorded entry is no longer open.');
+    }
+    const entryBreaks = [...this.breaks.values()].map(({ row }) => row)
+      .filter((row) => row.time_entry_id === entryId);
+    if (at < Date.parse(entry.clock_in) || entryBreaks.some((row) => Date.parse(row.end_at ?? row.start_at) > at)) {
+      throw conflict('Recorded action precedes the latest attendance event.');
+    }
+    if (kind === 'clock-out') {
+      await this.clockOutAtomic(userId, occurredAt);
+    } else if (kind === 'start-break' && breakId && !this.breaks.has(breakId)) {
+      await this.startBreakAtomic(entryId, userId, occurredAt, breakId);
+    } else if (kind === 'end-break' && breakId && this.breaks.get(breakId)?.row.time_entry_id === entryId) {
+      await this.endBreakAtomic(breakId, userId, occurredAt);
+    } else {
+      throw conflict('The recorded break no longer matches this entry.');
+    }
   }
 
   public async clockOutAtomic(userId: string, clockOutIso: string): Promise<TimeEntryRecord> {
@@ -477,6 +530,7 @@ export class MemoryRepo implements Repository {
     entryId: string,
     userId: string,
     startAtIso: string,
+    id = randomUUID() as string,
   ): Promise<BreakRecordRow> {
     const entry = this.entries.get(entryId);
     if (!entry) {
@@ -494,7 +548,7 @@ export class MemoryRepo implements Repository {
       }
     }
     const row: BreakRecordRow = {
-      id: randomUUID(),
+      id,
       time_entry_id: entryId,
       start_at: startAtIso,
       end_at: null,

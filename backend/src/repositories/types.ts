@@ -85,12 +85,21 @@ export interface UpdateEntryPatch {
   updated_at?: string | undefined;
 }
 
+export interface OfflineAttendanceAction {
+  id: string;
+  kind: 'clock-in' | 'clock-out' | 'start-break' | 'end-break';
+  entryId: string;
+  breakId?: string;
+  occurredAt: string;
+}
+
 export interface Repository {
   readonly mode: ServerMode;
 
   // Accounts & profiles
   registerAccount(input: RegisterAccountInput): Promise<AccountResult>;
   loginWithPassword(email: string, password: string): Promise<AccountResult | null>;
+  refreshSession?(refreshToken: string): Promise<AccountResult | null>;
   requestPasswordReset(email: string): Promise<void>;
   findProfileById(id: string): Promise<Profile | null>;
   listEmployees(): Promise<Profile[]>;
@@ -113,6 +122,7 @@ export interface Repository {
   // Time entries
   clockInAtomic(userId: string, shiftId: string | null, clockInIso: string): Promise<TimeEntryRecord>;
   clockOutAtomic(userId: string, clockOutIso: string): Promise<TimeEntryRecord>;
+  syncAttendanceAction(userId: string, action: OfflineAttendanceAction, shiftId: string | null): Promise<void>;
   getActiveEntry(userId: string): Promise<TimeEntryRecord | null>;
   getEntry(id: string): Promise<TimeEntryRecord | null>;
   updateEntry(id: string, patch: UpdateEntryPatch): Promise<TimeEntryRecord | null>;

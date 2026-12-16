@@ -324,7 +324,7 @@ describe('Tier 2 — A1, A2, A3, A11, A12: Repo Hygiene, SQL/RLS/Storage & Front
     );
     expect(backendEnv['BUSINESS_TIMEZONE']).toBe('Africa/Cairo');
     expect(backendEnv['PORT']).toBe('3001');
-    expect(backendEnv['SUPABASE_JWT_SECRET']).toBeTruthy();
+    expect(backendEnv['SUPABASE_JWT_SECRET']).toBeUndefined();
     expect(backendEnv['SUPABASE_SERVICE_ROLE_KEY']).toBeTruthy();
   });
 

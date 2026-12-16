@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   createRemoteJWKSet,
   decodeProtectedHeader,
@@ -27,17 +28,21 @@ const TOKEN_TTL_SECONDS = 3600;
 const ASYMMETRIC_ALGORITHMS = ['ES256', 'RS256', 'EdDSA', 'PS256'] as const;
 
 export class TokenService {
-  private readonly hmacKey: Uint8Array;
+  private readonly hmacKey: Uint8Array | null;
   private readonly jwks: JWTVerifyGetKey | null;
+  private readonly supabase: SupabaseClient | null;
   private readonly mode: 'memory' | 'supabase';
 
   public constructor(config: AppConfig) {
-    const secret =
-      config.storageMode === 'supabase'
-        ? config.supabaseJwtSecret ?? MEMORY_JWT_SECRET
-        : config.supabaseJwtSecret ?? MEMORY_JWT_SECRET;
-    this.hmacKey = new TextEncoder().encode(secret);
+    const secret = config.supabaseJwtSecret ??
+      (config.storageMode === 'memory' ? MEMORY_JWT_SECRET : undefined);
+    this.hmacKey = secret ? new TextEncoder().encode(secret) : null;
     this.mode = config.storageMode;
+    this.supabase = config.storageMode === 'supabase' && config.supabaseUrl && config.supabaseAnonKey
+      ? createClient(config.supabaseUrl, config.supabaseAnonKey, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+      })
+      : null;
     this.jwks =
       config.storageMode === 'supabase' && config.supabaseUrl
         ? createRemoteJWKSet(new URL(`${config.supabaseUrl.replace(/\/+$/, '')}/auth/v1/.well-known/jwks.json`))
@@ -46,6 +51,9 @@ export class TokenService {
 
   /** Issues a signed HS256 JWT for the local in-memory identity provider. */
   public async issue(profile: Profile): Promise<IssuedToken> {
+    if (this.mode !== 'memory' || !this.hmacKey) {
+      throw new Error('Local access tokens can only be issued in memory mode.');
+    }
     const nowSec = Math.floor(Date.now() / 1000);
     const expiresAt = nowSec + TOKEN_TTL_SECONDS;
     const accessToken = await new SignJWT({ email: profile.email, role: profile.role, type: 'access' })
@@ -77,12 +85,13 @@ export class TokenService {
 
     try {
       let payload: JWTPayload;
-      if (alg === 'HS256') {
-        if (!this.hmacKey || this.hmacKey.length === 0) {
-          throw new Error('Missing verification key');
-        }
+      if (alg === 'HS256' && this.hmacKey) {
         const result = await jwtVerify(token, this.hmacKey, { algorithms: ['HS256'] });
         payload = result.payload;
+      } else if (alg === 'HS256' && this.supabase) {
+        const { data, error } = await this.supabase.auth.getClaims(token);
+        if (error || !data?.claims) throw new Error('Supabase token verification failed');
+        payload = data.claims;
       } else if (
         this.mode === 'supabase' &&
         this.jwks !== null &&
