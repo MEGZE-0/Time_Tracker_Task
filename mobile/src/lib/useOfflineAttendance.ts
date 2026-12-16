@@ -21,6 +21,12 @@ interface AttendanceState {
 
 const emptyState: AttendanceState = { activeEntry: null, todayShift: null, breakRules: [], queue: [] };
 
+// Validation and conflict responses reject this payload, so resending it would block the queue.
+// Network errors, timeouts and 5xx responses may be temporary, so keep the same action ID for retry.
+function isRejectedAction(cause: unknown): cause is MobileApiError {
+  return cause instanceof MobileApiError && [400, 409, 422].includes(cause.statusCode);
+}
+
 function recordAction(state: AttendanceState, kind: OfflineAttendanceAction['kind']): AttendanceState {
   const entry = state.activeEntry;
   const runningBreak = entry?.breaks.find((pause) => pause.end_at === null);
@@ -86,6 +92,14 @@ export function useOfflineAttendance(userId: string) {
     return write;
   }, [storageKey]);
 
+  const refreshSnapshot = useCallback(async (token: string, afterRejection = false) => {
+    const before = current.current;
+    const snapshot = await mobileApi.getActiveEntry(token);
+    await update((latest) => before === latest && (afterRejection || latest.queue.length === 0)
+      ? { ...latest, activeEntry: snapshot.activeEntry, todayShift: snapshot.todayShift, breakRules: snapshot.breakRules }
+      : latest);
+  }, [update]);
+
   const sync = useCallback(async () => {
     if (!canRecord.current || syncing.current) return;
     syncing.current = true;
@@ -93,18 +107,26 @@ export function useOfflineAttendance(userId: string) {
     try {
       const token = await getSyncToken();
       if (!token || !mounted.current) return;
+      let reportedRejection = false;
       while (mounted.current && current.current.queue.length) {
         const action = current.current.queue[0]!;
-        const receipt = await mobileApi.syncAttendance(token, action);
-        if (receipt.id !== action.id) throw new Error('The server did not acknowledge the saved action.');
+        let rejection: MobileApiError | undefined;
+        try {
+          const receipt = await mobileApi.syncAttendance(token, action);
+          if (receipt.id !== action.id) throw new Error('The server did not acknowledge the saved action.');
+        } catch (cause) {
+          if (!isRejectedAction(cause)) throw cause;
+          rejection = cause;
+        }
         await update((latest) => ({ ...latest, queue: latest.queue.filter((item) => item.id !== action.id) }));
+        if (rejection && mounted.current) {
+          if (!reportedRejection) setError(rejection.message);
+          reportedRejection = true;
+          await refreshSnapshot(token, true);
+        }
       }
       if (!mounted.current) return;
-      const before = current.current;
-      const snapshot = await mobileApi.getActiveEntry(token);
-      await update((latest) => before === latest && latest.queue.length === 0
-        ? { ...latest, activeEntry: snapshot.activeEntry, todayShift: snapshot.todayShift, breakRules: snapshot.breakRules }
-        : latest);
+      await refreshSnapshot(token);
       if (mounted.current) setStatus(null);
     } catch (cause) {
       if (!mounted.current) return;
@@ -117,7 +139,7 @@ export function useOfflineAttendance(userId: string) {
       syncing.current = false;
       if (mounted.current) setRefreshing(false);
     }
-  }, [getSyncToken, update]);
+  }, [getSyncToken, refreshSnapshot, update]);
 
   useEffect(() => {
     let active = true;

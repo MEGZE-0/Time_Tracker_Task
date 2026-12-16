@@ -132,4 +132,64 @@ describe('Mobile Employee App', () => {
     expect(synced.every((action) => Number.isFinite(Date.parse(action.occurredAt)))).toBe(true);
     fetchMock.mockRestore();
   });
+
+  it('keeps retryable actions and removes a rejected action without blocking the next one', async () => {
+    await AsyncStorage.clear();
+    const jwt = makeValidJwt();
+    (SecureStore.getItemAsync as jest.Mock).mockImplementation(async (key: string) =>
+      key === 'tt_mobile_access_token' ? jwt : null
+    );
+    const key = `time-tracker:attendance:${SAMPLE_PROFILE.id}`;
+    const clockIn = new Date().toISOString();
+    const queue = [
+      { id: 'rejected', kind: 'clock-in', entryId: 'optimistic', occurredAt: clockIn },
+      { id: 'next', kind: 'start-break', entryId: 'server-entry', breakId: 'server-break', occurredAt: clockIn },
+    ];
+    await AsyncStorage.setItem(key, JSON.stringify({
+      activeEntry: null, todayShift: null, breakRules: [], queue,
+    }));
+
+    const attempts: string[] = [];
+    const reason = 'Recorded clock-in overlaps an existing entry';
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return jsonResponse({ user: SAMPLE_PROFILE });
+      if (url.endsWith('/time-entries/offline-sync')) {
+        const { id } = JSON.parse(String(init?.body)) as { id: string };
+        attempts.push(id);
+        if (attempts.length === 1) return jsonResponse({ message: 'Unavailable' }, 503);
+        if (id === 'rejected') return jsonResponse({ message: reason }, 409);
+        return jsonResponse({ id });
+      }
+      return jsonResponse({
+        activeEntry: {
+          id: 'server-entry', clock_in: clockIn,
+          breaks: attempts.includes('next') ? [
+            { id: 'server-break', time_entry_id: 'server-entry', start_at: clockIn, end_at: null, duration_minutes: null },
+          ] : [],
+        },
+        todayShift: null,
+        breakRules: [],
+      });
+    });
+
+    try {
+      await render(<App />);
+      await screen.findByText(/Waiting to sync/);
+      expect(JSON.parse((await AsyncStorage.getItem(key))!).queue).toEqual(queue);
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Sync now' }));
+      await screen.findByText(reason);
+      await screen.findByRole('button', { name: 'End Break' });
+
+      expect(attempts).toEqual(['rejected', 'rejected', 'next']);
+      expect(JSON.parse((await AsyncStorage.getItem(key))!)).toMatchObject({
+        queue: [], activeEntry: { id: 'server-entry' },
+      });
+      expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
+    } finally {
+      fetchMock.mockRestore();
+      await AsyncStorage.clear();
+    }
+  });
 });
