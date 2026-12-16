@@ -19,6 +19,7 @@ import type {
   CreateShiftInput,
   EntryListFilter,
   EntryRangeFilter,
+  OfflineAttendanceAction,
   ProviderSession,
   RegisterAccountInput,
   Repository,
@@ -172,6 +173,18 @@ export class SupabaseRepo implements Repository {
     this.signedUrlTtlSeconds = options.signedUrlTtlSeconds ?? 3600;
   }
 
+  public async syncAttendanceAction(userId: string, action: OfflineAttendanceAction, shiftId: string | null): Promise<void> {
+    const { error } = await this.adminClient.rpc('sync_offline_attendance', {
+      p_user: userId, p_action: action.id, p_kind: action.kind, p_entry: action.entryId,
+      p_break: action.breakId ?? null, p_at: action.occurredAt, p_shift: shiftId,
+    });
+    if (!error) return;
+    if (error.code === 'P0001' || error.code === '23505' || error.code === '23514') {
+      throw conflict(error.code === 'P0001' ? error.message : 'The recorded action conflicts with another attendance update.');
+    }
+    raiseDbError(error, 'Failed to sync attendance');
+  }
+
   // ---------------------------------------------------------------------------
   // Accounts & profiles
   // ---------------------------------------------------------------------------
@@ -194,14 +207,35 @@ export class SupabaseRepo implements Repository {
     };
   }
 
+  public async refreshSession(refreshToken: string): Promise<AccountResult | null> {
+    const { data, error } = await this.anonClient.auth.refreshSession({ refresh_token: refreshToken });
+    if (error || !data.session || !data.user) return null;
+    const profile = await this.findProfileById(data.user.id);
+    if (!profile) return null;
+    return {
+      profile,
+      session: {
+        accessToken: data.session.access_token,
+        refreshToken: data.session.refresh_token,
+        expiresAt: data.session.expires_at ?? Math.floor(Date.now() / 1000) + data.session.expires_in,
+      },
+    };
+  }
+
   public async registerAccount(input: RegisterAccountInput): Promise<AccountResult> {
     const email = input.email.trim().toLowerCase();
-    const { data, error } = await this.adminClient.auth.admin.createUser({
-      email,
-      password: input.password,
-      email_confirm: this.autoConfirmSignup,
-      user_metadata: { name: input.name.trim() },
-    });
+    const credentials = { email, password: input.password };
+    const metadata = { name: input.name.trim() };
+    const { data, error } = this.autoConfirmSignup
+      ? await this.adminClient.auth.admin.createUser({
+        ...credentials,
+        email_confirm: true,
+        user_metadata: metadata,
+      })
+      : await this.anonClient.auth.signUp({
+        ...credentials,
+        options: { data: metadata },
+      });
 
     if (error || !data.user) {
       const message = error?.message ?? 'Unable to create account.';

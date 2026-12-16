@@ -103,9 +103,6 @@ export function loadConfig(
         `STORAGE_MODE=supabase requires environment variables: ${missing.join(', ')}.`,
       );
     }
-    if (envData.NODE_ENV === 'production' && !envData.SUPABASE_JWT_SECRET) {
-      throw new Error('Production Supabase mode requires SUPABASE_JWT_SECRET for JWT verification.');
-    }
   }
 
   const jwtSecret =

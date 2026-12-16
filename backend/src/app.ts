@@ -2,7 +2,6 @@ import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
-import swaggerUi from '@fastify/swagger-ui';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import { createAuthGuards } from './auth/middleware.js';
 import { TokenService } from './auth/tokens.js';
@@ -24,6 +23,7 @@ export interface BuildAppOptions {
   logger?: boolean;
   repo?: Repository;
   seedMemory?: boolean;
+  swaggerUi?: boolean;
 }
 
 const HTTP_STATUS_NAMES: Record<number, string> = {
@@ -104,9 +104,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     },
   });
 
-  await app.register(swaggerUi, {
-    routePrefix: '/docs',
-  });
+  if (options.swaggerUi === false) {
+    app.get('/docs/json', () => app.swagger());
+  } else {
+    const { default: swaggerUi } = await import('@fastify/swagger-ui');
+    await app.register(swaggerUi, { routePrefix: '/docs' });
+  }
 
   app.setErrorHandler((error: FastifyError | HttpError, _request, reply) => {
     const statusCode =

@@ -37,6 +37,13 @@ export function registerAuthRoutes(
     },
   };
 
+  app.post('/auth/refresh', { config: rateLimitConfig }, async (request) => {
+    const { refreshToken } = parseOrThrow(z.object({ refreshToken: z.string().min(1).max(2048) }), request.body);
+    const result = await repo.refreshSession?.(refreshToken);
+    if (!result?.session) throw unauthorized('Sign in again to sync your attendance.');
+    return { ...result.session, user: result.profile };
+  });
+
   app.post(
     '/auth/register',
     {

@@ -11,6 +11,7 @@ node_modules/
 !.env.example
 
 # Build & bundle outputs
+.vercel/
 dist/
 build/
 web-build/

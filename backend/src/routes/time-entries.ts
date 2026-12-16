@@ -50,6 +50,13 @@ const correctEntryBodySchema = z.object({
     .max(500, 'correction_note is too long.'),
 });
 
+const offlineActionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('clock-in'), id: uuidSchema, entryId: uuidSchema, occurredAt: timestampSchema }),
+  z.object({ kind: z.literal('clock-out'), id: uuidSchema, entryId: uuidSchema, occurredAt: timestampSchema }),
+  z.object({ kind: z.literal('start-break'), id: uuidSchema, entryId: uuidSchema, breakId: uuidSchema, occurredAt: timestampSchema }),
+  z.object({ kind: z.literal('end-break'), id: uuidSchema, entryId: uuidSchema, breakId: uuidSchema, occurredAt: timestampSchema }),
+]);
+
 /**
  * Selects the best applicable non-cancelled shift for an employee clocking in at `clockInIso`.
  * Considers shifts starting on the previous, current, or next Cairo calendar day to support overnight shifts.
@@ -91,6 +98,27 @@ export function registerTimeEntryRoutes(
   guards: AuthGuards,
   timezone: string,
 ): void {
+  app.post('/time-entries/offline-sync', { preHandler: guards.requireAuth }, async (request) => {
+    const user = getAuthUser(request);
+    const action = parseOrThrow(offlineActionSchema, request.body);
+    const time = Date.parse(action.occurredAt);
+    if (time > Date.now() + 5 * 60_000) {
+      throw badRequest('The recorded time is ahead of the server. Check the device clock.');
+    }
+    let shiftId: string | null = null;
+    if (action.kind === 'clock-in') {
+      const day = toDateKey(time, timezone);
+      const shifts = await repo.listShiftsForUserRange(
+        user.id,
+        startOfDayUtc(addDaysToDateKey(day, -1), timezone),
+        endOfDayExclusiveUtc(addDaysToDateKey(day, 1), timezone),
+      );
+      shiftId = pickApplicableShift(shifts, action.occurredAt, timezone)?.id ?? null;
+    }
+    await repo.syncAttendanceAction(user.id, action, shiftId);
+    return { id: action.id };
+  });
+
   app.get(
     '/time-entries/active',
     {

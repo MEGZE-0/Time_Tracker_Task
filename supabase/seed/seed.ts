@@ -5,15 +5,23 @@
  *
  * Requires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and optional SEED_DEMO_PASSWORD.
  */
-import 'dotenv/config';
-import { createClient } from '@supabase/supabase-js';
+import { createRequire } from 'node:module';
+
+const requireBackend = createRequire(new URL('../../backend/package.json', import.meta.url));
+requireBackend('dotenv/config');
+const { createClient } = requireBackend('@supabase/supabase-js');
 
 const SUPABASE_URL = process.env['SUPABASE_URL'];
 const SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY'];
-const DEMO_PASSWORD = process.env['SEED_DEMO_PASSWORD'] ?? 'DemoPass123!';
+const DEMO_PASSWORD = process.env['SEED_DEMO_PASSWORD'] ??
+  (process.env['NODE_ENV'] === 'production' ? undefined : 'DemoPass123!');
 
 if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
   console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables.');
+  process.exit(1);
+}
+if (!DEMO_PASSWORD) {
+  console.error('Set a unique SEED_DEMO_PASSWORD before seeding a production environment.');
   process.exit(1);
 }
 
