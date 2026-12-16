@@ -1,0 +1,68 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Environment & secrets (keep templates)
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+
+# Build & bundle outputs
+dist/
+build/
+web-build/
+.expo/
+.expo-shared/
+.vite/
+.turbo/
+*.tsbuildinfo
+
+# Test & coverage outputs
+coverage/
+test-results/
+playwright-report/
+.jest/
+
+# Teamwork / AI agent metadata
+.agents/
+
+# Logs & runtime temp files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+tmp/
+*.tmp
+
+# Supabase local runtime cache
+supabase/.temp/
+supabase/.branches/
+.supabase/
+
+# Mobile native / signing artifacts (managed Expo workflow)
+mobile/android/
+mobile/ios/
+.metro-health-check*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
