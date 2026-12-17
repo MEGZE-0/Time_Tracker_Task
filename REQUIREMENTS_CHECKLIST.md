@@ -17,7 +17,6 @@
 | `REQ-R1-02` | Independent `npm` subprojects (`backend/`, `dashboard/`, `mobile/`) with committed `package-lock.json`, `package.json`, `tsconfig.json`, ESLint, `.env.example`, `README.md`, dev/prod/test scripts | M1 | `VERIFIED` | Verified via `e2e` `[A1-T2-03]` & `npm test` in all 3 subprojects |
 | `REQ-R1-03` | Strict TypeScript (`tsc --noEmit`), ESLint, and production/bundle build checks passing with zero unjustified `any` and zero suppressed errors | M1–M7 | `VERIFIED` | `typecheck`, `lint`, `build`/`export:web` exit `0` across all subprojects + `[A1-T2-04]` |
 | `REQ-R1-04` | Code integrity: no fake APIs, no simulated auth, no hardcoded production data, no non-functional buttons, no exposed secrets | M1–M7 | `VERIFIED` | Enforced and checked by `e2e` `[A1-T2-01]`, `[A1-T2-02]`, `[A1-T2-04]` |
-| `REQ-R1-05` | All 9 Persistent Handoff Files created at repo root in M1 and maintained at checkpoints | M1–M7 | `VERIFIED` | All 9 root handoff files updated at M7 |
 | `REQ-R1-06` | Git hygiene: `.gitignore` blocks secrets/artifacts/agents; `.gitattributes` enforces LF for `*.sql` and `*.sh` | M1 | `VERIFIED` | Verified via `e2e` `[A1-T2-01]` and `[A1-T2-03]` |
 | `REQ-R2-01` | `profiles` table + safe signup trigger (`employee` only) + anti-elevation trigger | M2 | `VERIFIED` | `0001_initial_schema.sql` verified via `e2e` `[A2-T2-06]` |
 | `REQ-R2-02` | `shifts` table with constraints & indexes | M2 | `VERIFIED` | `0001_initial_schema.sql` verified via `e2e` `[A2-T2-07]` |

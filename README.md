@@ -20,7 +20,7 @@ e:\Time_Tracker_Task\
 │   ├── migrations/          # 0001_initial_schema.sql, 0002_rls_and_storage.sql
 │   └── seed/seed.ts         # Idempotent dev seed script
 ├── docs/                    # API, DB, Business Rules, Deployment, Video Scripts, Checklists
-└── *.md                     # Persistent AI handoff & requirements tracking files
+└── *.md                     # Setup, architecture, requirements, and verification notes
 ```
 
 ---
