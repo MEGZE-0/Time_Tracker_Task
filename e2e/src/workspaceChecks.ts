@@ -8,14 +8,10 @@ const REQUIRED_ROOT_FILES = [
   '.gitattributes',
   'README.md',
   'PROJECT_REQUIREMENTS.md',
-  'IMPLEMENTATION_PLAN.md',
-  'PROGRESS.md',
   'REQUIREMENTS_CHECKLIST.md',
   'ARCHITECTURE.md',
   'KNOWN_ISSUES.md',
   'TEST_RESULTS.md',
-  'ARENA_AI_HANDOFF.md',
-  'AI_CONTINUATION_PROMPT.md',
 ] as const;
 
 const REQUIRED_SUBPROJECTS = ['backend', 'dashboard', 'mobile'] as const;

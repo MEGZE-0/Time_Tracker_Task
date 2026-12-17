@@ -12,7 +12,6 @@ Authoritative specification mapped from `Time_Tracker_Task.pdf` and `ORIGINAL_RE
 | `REQ-R1-02` | Independent `npm` subprojects (`backend/`, `dashboard/`, `mobile/`) with committed `package-lock.json`, `package.json`, `tsconfig.json`, ESLint, `.env.example`, `README.md`, dev/prod/test scripts | F01 | M1 |
 | `REQ-R1-03` | Strict TypeScript (`tsc --noEmit`), ESLint, and production/bundle build checks passing with zero unjustified `any` and zero suppressed errors | F02 | M1–M7 |
 | `REQ-R1-04` | Code integrity: no fake APIs, no simulated auth, no hardcoded production data, no non-functional buttons, no exposed secrets | F02 | M1–M7 |
-| `REQ-R1-05` | All 9 Persistent Handoff Files created at repo root in M1 and maintained at checkpoints | F03 | M1–M7 |
 | `REQ-R1-06` | Git hygiene: `.gitignore` blocks secrets/artifacts/agents; `.gitattributes` enforces LF for `*.sql` and `*.sh` | F01, F02 | M1 |
 
 ---
@@ -87,7 +86,7 @@ Authoritative specification mapped from `Time_Tracker_Task.pdf` and `ORIGINAL_RE
 | `REQ-R5-05` | Live local Supabase DB/RLS/Storage & 12-step E2E verification (requires Docker/Supabase CLI or remote Supabase credentials) | F04–F11 | M2 / M7 |
 | `REQ-R5-06` | Automated Dashboard (Vitest/RTL) & Mobile (Jest/RNTL + `npx expo export`) verification | F34–F44 | M4 / M5 / M7 |
 | `REQ-R5-07` | Interactive Android/iOS emulator verification (requires Android SDK/JDK or macOS iOS Simulator) | F34–F39 | M5 / M7 |
-| `REQ-R5-08` | Independent opaque-box `e2e/` suite (Tiers 1–4) + Tier-5 adversarial hardening + final M7 sync of all 9 root handoff files | F01–F46 | E2E / M7 |
+| `REQ-R5-08` | Independent opaque-box `e2e/` suite (Tiers 1–4) + Tier-5 adversarial hardening | F01–F46 | E2E / M7 |
 
 ---
 

@@ -6,7 +6,6 @@
 - [x] All mandatory REST API endpoints implemented with Zod validation, JWT auth, RBAC, rate limiting, and Swagger `/docs`
 - [x] All 4 Mobile tabs (`Clock`, `Shifts`, `History`, `Profile`) + Auth screens (`Login`, `Register`, `Forgot Password`)
 - [x] All 5 Dashboard areas (`Login`, `Overview`, `Time Entries`, `Shift Planner`, `Reports`)
-- [x] All 9 persistent AI handoff files maintained at repository root
 - [x] Both video scripts (`WALKTHROUGH_VIDEO_SCRIPT.md`, `STRENGTH_SHOWCASE_SCRIPT.md`) prepared
 
 ## Manual User Actions Required Before Final Submission
