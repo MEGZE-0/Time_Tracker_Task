@@ -19,7 +19,16 @@ A complete, production-structured workforce attendance & time-tracking system co
 | Employee app for Android | [Download the APK](https://expo.dev/artifacts/eas/_H6cg9X052a6x4oGYfMl0DYdmXeG-eAYKjLmQrweLUI.apk) · [Expo build and install page](https://expo.dev/accounts/megeze/projects/time-tracker-mobile/builds/b91acb04-db77-4370-8653-b52fea8628ba) |
 | Live API | [Health check](https://time-tracker-production-api.vercel.app/health) · [OpenAPI specification](https://time-tracker-production-api.vercel.app/docs/json) |
 
-Use the employee account in the mobile app and the admin account in the dashboard. Hosted demo credentials are shared separately. For a self-contained evaluation, run the project in memory mode and use the seeded credentials below.
+### Demo sign-in
+
+For a local evaluation, start the API with `STORAGE_MODE=memory` and use these built-in accounts.
+
+| Role | Where to sign in | Email | Password |
+|---|---|---|---|
+| Admin | Local dashboard | `admin@orderking.local` | `Admin1234!` |
+| Employee | Mobile app connected to your local API | `employee1@orderking.local` | `Employee1234!` |
+
+The hosted dashboard and downloadable APK use separate test accounts provided privately to reviewers.
 
 **Suggested demo flow:** Sign in on Android, clock in, start and end a break, and clock out. In the dashboard, open **Time Entries**, find the employee entry, and approve it. Open **Reports** to view or export the weekly summary.
 
