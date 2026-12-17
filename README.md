@@ -28,7 +28,7 @@ For a local evaluation, start the API with `STORAGE_MODE=memory` and use these b
 | Admin | Local dashboard | `admin@orderking.local` | `Admin1234!` |
 | Employee | Mobile app connected to your local API | `employee1@orderking.local` | `Employee1234!` |
 
-The hosted dashboard and downloadable APK use separate test accounts provided privately to reviewers.
+The hosted dashboard and downloadable APK use separate test accounts. On the submission workstation, see the [hosted test accounts file](<C:/Users/M03GZA/AppData/Local/TimeTracker/phone-test-accounts.txt>). Reviewers need a private copy of the file to sign in.
 
 **Suggested demo flow:** Sign in on Android, clock in, start and end a break, and clock out. In the dashboard, open **Time Entries**, find the employee entry, and approve it. Open **Reports** to view or export the weekly summary.
 
