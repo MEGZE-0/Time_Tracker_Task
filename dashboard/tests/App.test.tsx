@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
+import { ATTENDANCE_REFRESH_MS } from '../src/lib/useAttendanceRefresh';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -66,7 +67,30 @@ describe('Admin Web Dashboard', () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('shows a mobile clock-out on the open Time Entries page without navigation', async () => {
+    window.history.pushState({}, '', '/time-entries');
+    localStorage.setItem('tt_admin_token', 'admin-tok');
+    let closed = false;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return jsonResponse({ user: ADMIN_USER });
+      if (url.endsWith('/employees')) return jsonResponse({ data: [EMPLOYEE_USER] });
+      return jsonResponse({
+        data: [{ ...SAMPLE_ENTRY, clock_out: closed ? SAMPLE_ENTRY.clock_out : null }],
+        pagination: { page: 1, limit: 15, total: 1, totalPages: 1 },
+      });
+    }));
+    vi.useFakeTimers();
+    await act(async () => { render(<App />); });
+    expect(screen.getByText('Open')).toBeInTheDocument();
+    closed = true;
+    await act(async () => { await vi.advanceTimersByTimeAsync(ATTENDANCE_REFRESH_MS); });
+    expect(screen.queryByText('Open')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
   });
 
   it('rejects employee login and allows admin login + overview KPIs', async () => {
