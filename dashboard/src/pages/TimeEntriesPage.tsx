@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, Edit3 } from 'lucide-react';
 import { EntryStatusBadge } from '../components/StatusBadge';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { useAttendanceRefresh } from '../lib/useAttendanceRefresh';
 import type { PaginationMeta, Profile, TimeEntry, TimeEntryStatus } from '../types/api';
 
 function toLocalDateTimeInput(iso: string | null): string {
@@ -35,63 +36,49 @@ export function TimeEntriesPage() {
   const [correctionNote, setCorrectionNote] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const latestRequest = useRef(0);
   const loadEntries = useCallback(async () => {
     if (!token) return;
+    const request = ++latestRequest.current;
     try {
-      const [entriesRes, empRes] = await Promise.all([
-        api.listTimeEntries(token, {
-          employee_id: employeeId || undefined,
-          status: status || undefined,
-          from: fromDate || undefined,
-          to: toDate || undefined,
-          page,
-          limit: 15,
-        }),
-        employees.length === 0 ? api.listEmployees(token) : Promise.resolve({ data: employees }),
-      ]);
-      setEntries(entriesRes.data);
-      setPagination(entriesRes.pagination);
-      setError(null);
-      if (employees.length === 0) setEmployees(empRes.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load time entries.');
-    } finally {
-      setLoading(false);
-    }
-  }, [token, employeeId, status, fromDate, toDate, page, employees]);
-
-  useEffect(() => {
-    let active = true;
-    if (!token) return;
-    Promise.all([
-      api.listTimeEntries(token, {
+      const result = await api.listTimeEntries(token, {
         employee_id: employeeId || undefined,
         status: status || undefined,
         from: fromDate || undefined,
         to: toDate || undefined,
         page,
         limit: 15,
-      }),
-      employees.length === 0 ? api.listEmployees(token) : Promise.resolve({ data: employees }),
-    ])
-      .then(([entriesRes, empRes]) => {
-        if (!active) return;
-        setEntries(entriesRes.data);
-        setPagination(entriesRes.pagination);
-        setError(null);
-        if (employees.length === 0) setEmployees(empRes.data);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : 'Failed to load time entries.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
-  }, [token, employeeId, status, fromDate, toDate, page, employees]);
+      if (request !== latestRequest.current) return;
+      setEntries(result.data);
+      setPagination(result.pagination);
+      setError(null);
+    } catch (err) {
+      if (request === latestRequest.current) {
+        setError(err instanceof Error ? err.message : 'Failed to load time entries.');
+      }
+    } finally {
+      if (request === latestRequest.current) setLoading(false);
+    }
+  }, [token, employeeId, status, fromDate, toDate, page]);
+
+  useEffect(() => {
+    void loadEntries();
+    return () => { latestRequest.current += 1; };
+  }, [loadEntries]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    void api.listEmployees(token).then(({ data }) => {
+      if (active) setEmployees(data);
+    }).catch(() => {
+      // Attendance is still available if employee names cannot be loaded.
+    });
+    return () => { active = false; };
+  }, [token]);
+
+  useAttendanceRefresh(token, loadEntries);
 
   const openCorrectionModal = (entry: TimeEntry) => {
     setEditing(entry);

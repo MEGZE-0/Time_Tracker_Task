@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Users, Clock, Timer, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
-import { supabaseClient } from '../lib/supabase';
+import { useAttendanceRefresh } from '../lib/useAttendanceRefresh';
 import type { DashboardSummary } from '../types/api';
 import { EntryStatusBadge } from '../components/StatusBadge';
 
@@ -55,31 +55,7 @@ export function OverviewPage() {
     };
   }, [token]);
 
-  // Bonus A: Supabase Realtime attendance subscription with safe cleanup
-  useEffect(() => {
-    const client = supabaseClient;
-    if (!client || !token) return;
-    let active = true;
-    const channel = client.channel('dashboard-live-attendance')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'time_entries' },
-        () => {
-          void loadSummary();
-        },
-      );
-
-    void client.realtime.setAuth(token).then(() => {
-      if (active) channel.subscribe();
-    }).catch(() => {
-      // The manual refresh control remains available if Realtime is unavailable.
-    });
-
-    return () => {
-      active = false;
-      void client.removeChannel(channel);
-    };
-  }, [loadSummary, token]);
+  useAttendanceRefresh(token, loadSummary);
 
   if (loading) {
     return (
