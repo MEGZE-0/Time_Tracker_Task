@@ -4,9 +4,24 @@ A complete, production-structured workforce attendance & time-tracking system co
 - **Employee Mobile App (`mobile/`)** — Expo SDK 58, React Native, TypeScript, Expo SecureStore, 4 protected bottom tabs (`Clock`, `Shifts`, `History`, `Profile`).
 - **REST API Backend (`backend/`)** — Fastify 5, TypeScript, Zod, JWT + RBAC middleware, OpenAPI/Swagger (`/docs`), `Africa/Cairo` timezone engine, formula-safe CSV export.
 - **Admin Web Dashboard (`dashboard/`)** — React 19, Vite 8, Tailwind CSS v3, TypeScript, KPI overview, Time Entries (filter, paginate, correct, approve), Weekly Shift Planner, Reports & CSV export.
-- **Supabase Database & Storage (`supabase/`)** — PostgreSQL migrations (`0001_initial_schema.sql`, `0002_rls_and_storage.sql`), RLS policies, private `avatars` & `exports` buckets, and idempotent seed script (`supabase/seed/seed.ts`).
+- **Supabase Database & Storage (`supabase/`)** — five PostgreSQL migrations covering schema, storage, realtime, privileges, and offline sync, RLS policies, private `avatars` & `exports` buckets, and idempotent seed script (`supabase/seed/seed.ts`).
 
 ---
+
+## Submission and Live Demo
+
+| Deliverable | Link |
+|---|---|
+| Source code | [GitHub repository](https://github.com/MEGZE-0/Time_Tracker_Task) |
+| Application walkthrough (6:21) | [Watch on Google Drive](https://drive.google.com/file/d/1xeDqmUDuKI_rdUCUD70HFPBi2DNgGFFW/view?usp=sharing) |
+| Strength showcase (3:50) | [Watch on Google Drive](https://drive.google.com/file/d/1gNnTT7dGEASqOoRkp2ZnTEL44aehYfNY/view?usp=sharing) |
+| Admin dashboard | [Open the live dashboard](https://time-tracker-admin-two.vercel.app) |
+| Employee app for Android | [Download the APK](https://expo.dev/artifacts/eas/_H6cg9X052a6x4oGYfMl0DYdmXeG-eAYKjLmQrweLUI.apk) · [Expo build and install page](https://expo.dev/accounts/megeze/projects/time-tracker-mobile/builds/b91acb04-db77-4370-8653-b52fea8628ba) |
+| Live API | [Health check](https://time-tracker-production-api.vercel.app/health) · [OpenAPI specification](https://time-tracker-production-api.vercel.app/docs/json) |
+
+Use the employee account in the mobile app and the admin account in the dashboard. Hosted demo credentials are shared separately. For a self-contained evaluation, run the project in memory mode and use the seeded credentials below.
+
+**Suggested demo flow:** Sign in on Android, clock in, start and end a break, and clock out. In the dashboard, open **Time Entries**, find the employee entry, and approve it. Open **Reports** to view or export the weekly summary.
 
 ## Repository Structure
 
@@ -17,10 +32,10 @@ e:\Time_Tracker_Task\
 ├── mobile/                  # Expo React Native Employee Mobile App (Port 8081)
 ├── supabase/
 │   ├── config.toml          # Local Supabase CLI config
-│   ├── migrations/          # 0001_initial_schema.sql, 0002_rls_and_storage.sql
+│   ├── migrations/          # SQL migrations in application order
 │   └── seed/seed.ts         # Idempotent dev seed script
 ├── docs/                    # API, DB, Business Rules, Deployment, Video Scripts, Checklists
-└── *.md                     # Persistent AI handoff & requirements tracking files
+└── *.md                     # Setup, requirements, and verification notes
 ```
 
 ---
@@ -93,6 +108,10 @@ cd mobile && npm run typecheck && npm run lint && npm test && npm run export:web
 ---
 
 ## Documentation & Submission Deliverables
+
+- [Backend setup](backend/README.md) and [environment template](backend/.env.example)
+- [Dashboard setup](dashboard/README.md) and [environment template](dashboard/.env.example)
+- [Mobile setup](mobile/README.md) and [environment template](mobile/.env.example)
 - [API Reference](docs/API_REFERENCE.md)
 - [Database Schema & RLS](docs/DATABASE_SCHEMA.md)
 - [Business Rules](docs/BUSINESS_RULES.md)
@@ -101,8 +120,3 @@ cd mobile && npm run typecheck && npm run lint && npm test && npm run export:web
 - [Walkthrough Video Script](docs/WALKTHROUGH_VIDEO_SCRIPT.md)
 - [Strength Showcase Video Script](docs/STRENGTH_SHOWCASE_SCRIPT.md)
 - [Submission Checklist](docs/SUBMISSION_CHECKLIST.md)
-
-## Video Links & Deployment
-- **Walkthrough Video (4–5 min MP4)**: *Pending manual recording & upload*
-- **Strength Showcase Video (2–3 min MP4)**: *Pending manual recording & upload*
-- **Live Deployment URLs**: *Pending manual deployment & Supabase credentials*
